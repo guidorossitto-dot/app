@@ -107,6 +107,7 @@ function loadVenuesCache() {
     menuUrl: String(row.menu_url || "").trim(),
     menuType: String(row.menu_type || "").trim(),
     guideGroup: String(row.guide_group || "").trim(),
+    genres: Array.isArray(row.genres) ? row.genres : [],
     notes: String(row.notes || "").trim(),
     createdAt: String(row.created_at || "").trim(),
     updatedAt: String(row.updated_at || "").trim()
@@ -127,6 +128,7 @@ function mapVenueToRow(venue) {
     menu_url: venue.menuUrl || "",
     menu_type: venue.menuType || "",
     guide_group: venue.guideGroup || "",
+    genres: Array.isArray(venue.genres) ? venue.genres : [],
     notes: venue.notes || "",
     created_at: venue.createdAt || new Date().toISOString(),
     updated_at: new Date().toISOString()

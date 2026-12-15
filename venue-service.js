@@ -40,7 +40,14 @@
   }
 
   function cloneVenue(venue) {
-    return venue ? { ...venue } : null;
+    return venue
+      ? {
+          ...venue,
+          genres: Array.isArray(venue.genres)
+            ? [...venue.genres]
+            : []
+        }
+      : null;
   }
 
   function normalizeVenue(raw = {}) {
@@ -53,6 +60,13 @@
   const menuUrl = safeString(raw.menuUrl ?? raw.menu_url);
   const menuType = safeString(raw.menuType ?? raw.menu_type);
   const guideGroup = safeString(raw.guideGroup ?? raw.guide_group);
+  const genres = Array.isArray(raw.genres)
+  ? [...new Set(
+      raw.genres
+        .map((genre) => safeString(genre).toLowerCase())
+        .filter(Boolean)
+    )]
+  : [];
   const notes = safeString(raw.notes);
 
   const lat = toNumberOrNull(raw.lat);
@@ -71,6 +85,7 @@
     menuUrl,
     menuType,
     guideGroup,
+    genres,
     notes,
     createdAt: safeString(raw.createdAt) || new Date().toISOString(),
     updatedAt: safeString(raw.updatedAt) || new Date().toISOString()

@@ -1,5 +1,5 @@
-const CACHE_NAME = "agendapp-shell-v101";
-const RUNTIME_CACHE = "agendapp-runtime-v101";
+const CACHE_NAME = "agendapp-shell-v102";
+const RUNTIME_CACHE = "agendapp-runtime-v102";
 
 const APP_SHELL = [
   "/",

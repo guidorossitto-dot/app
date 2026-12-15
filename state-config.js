@@ -93,6 +93,21 @@ App.CFG = {
   }
 };
 
+App.CFG.VENUE_GENRES = [
+  { key: "tango", title: "🪗 Tango" },
+  { key: "folklore", title: "🧉 Folklore" },
+  { key: "jazz", title: "🎷 Jazz" },
+  { key: "blues", title: "🎸 Blues" },
+  { key: "rock", title: "🎸 Rock" },
+  { key: "clasica", title: "🎻 Música clásica" },
+  { key: "electronica", title: "🎧 Música electrónica" },
+  { key: "salsa_bachata", title: "💃 Salsa y bachata" },
+  { key: "cumbia", title: "🪇 Cumbia" },
+  { key: "latinoamericana", title: "🥁 Música latinoamericana" },
+  { key: "flamenco", title: "💃 Flamenco" },
+  { key: "otros", title: "🎵 Otros géneros" }
+];
+
 App.CFG.ALLOWED_CATEGORIES = Object.keys(App.CFG.CATEGORIES);
 App.CFG.ALLOWED_PRICING_TYPES = Object.keys(App.CFG.PRICING_TYPES || {});
 

@@ -197,6 +197,16 @@ function buildVenueGuideItemHTML(venue) {
     `
     : "";
 
+    const editGenresBtn = util.canManageUI()
+  ? `
+    <button
+      type="button"
+      class="linkBtn venuesGuideEditGenresBtn"
+      data-venue-id="${escapeAttr(encodeURIComponent(venue.id || ""))}">
+      Editar géneros
+    </button>
+  `
+  : "";
 
     const deleteVenueBtn = util.canManageUI()
   ? `
@@ -233,8 +243,9 @@ function buildVenueGuideItemHTML(venue) {
         Ver en mapa
       </button>
 
-      ${addInstagramBtn}
-      ${deleteVenueBtn}
+        ${addInstagramBtn}
+        ${editGenresBtn}
+        ${deleteVenueBtn}
     </div>
     </li>
   `;
@@ -294,7 +305,9 @@ function buildVenueGuideHTML() {
       if (!itemsHTML) return "";
 
       return `
-        <details class="venuesGuideCategory">
+          <details
+            class="venuesGuideCategory"
+            data-guide-group="${escapeAttr(group.key)}">
           <summary class="venuesGuideCategorySummary">
             <span>${escapeHTML(group.title)}</span>
           </summary>
@@ -315,19 +328,304 @@ function buildVenueGuideHTML() {
   `;
 }
 
+function buildVenueGenreGuideHTML() {
+  const genres = App.CFG.VENUE_GENRES || [];
+
+  const venues = Array.isArray(state.logic?.venues)
+    ? state.logic.venues
+        .filter((venue) =>
+          venue &&
+          venue.name &&
+          Array.isArray(venue.genres) &&
+          venue.genres.length > 0 &&
+          venue.lat != null &&
+          venue.lng != null &&
+          Number.isFinite(Number(venue.lat)) &&
+          Number.isFinite(Number(venue.lng))
+        )
+        .slice()
+        .sort((a, b) =>
+          String(a.name || "").localeCompare(
+            String(b.name || ""),
+            "es"
+          )
+        )
+    : [];
+
+  const groupsHTML = genres
+    .map((genre) => {
+      const itemsHTML = venues
+        .filter((venue) =>
+          venue.genres.includes(genre.key)
+        )
+        .map(buildVenueGuideItemHTML)
+        .filter(Boolean)
+        .join("");
+
+      if (!itemsHTML) return "";
+
+      return `
+        <details
+          class="venuesGuideCategory"
+          data-genre="${escapeAttr(genre.key)}">
+
+          <summary class="venuesGuideCategorySummary">
+            <span>${escapeHTML(genre.title)}</span>
+          </summary>
+
+          <ul class="venuesGuideList">
+            ${itemsHTML}
+          </ul>
+
+        </details>
+      `;
+    })
+    .filter(Boolean)
+    .join("");
+
+  return groupsHTML || `
+    <div class="nearbySmall">
+      Todavía no hay lugares clasificados
+      por género musical.
+    </div>
+  `;
+}
+
 function renderVenueGuide() {
   const root = document.getElementById("venuesGuide");
-  if (!root) return;
+  
+if (root) {
+  const openGroups = new Set(
+    [...root.querySelectorAll(
+      "details[data-guide-group][open]"
+    )].map((el) => el.dataset.guideGroup)
+  );
 
   root.innerHTML = buildVenueGuideHTML();
+
+  root
+    .querySelectorAll("details[data-guide-group]")
+    .forEach((el) => {
+      el.open = openGroups.has(
+        el.dataset.guideGroup
+      );
+    });
+}
+
+  const genreRoot =
+    document.getElementById("venuesGenreGuide");
+
+  if (genreRoot) {
+    const openGenres = new Set(
+      [...genreRoot.querySelectorAll(
+        "details[data-genre][open]"
+      )].map((el) => el.dataset.genre)
+    );
+
+    genreRoot.innerHTML = buildVenueGenreGuideHTML();
+
+    genreRoot
+      .querySelectorAll("details[data-genre]")
+      .forEach((el) => {
+        el.open = openGenres.has(el.dataset.genre);
+      });
+  }
+}
+
+function openVenueGenresEditor(venueId) {
+  if (!util.canManageUI()) return;
+
+  const venue = App.venues?.getVenueById?.(venueId);
+
+  if (!venue) {
+    alert("No se pudo encontrar el lugar.");
+    return;
+  }
+
+  const genres = App.CFG.VENUE_GENRES || [];
+
+  if (!genres.length) {
+    alert("No hay géneros configurados.");
+    return;
+  }
+
+  const selected = new Set(
+    Array.isArray(venue.genres) ? venue.genres : []
+  );
+
+  const dialog = document.createElement("dialog");
+
+  dialog.className = "venueGenresDialog";
+
+  dialog.innerHTML = `
+    <form class="venueGenresForm">
+
+      <h3>Editar géneros musicales</h3>
+
+      <div class="venueGenresName">
+        ${escapeHTML(venue.name)}
+      </div>
+
+      <p class="venueGenresIntro">
+        Seleccioná uno o varios géneros musicales.
+      </p>
+
+      <div class="venueGenresOptions">
+        ${genres.map((genre) => `
+          <label class="venueGenreOption">
+            <input
+              type="checkbox"
+              name="venueGenre"
+              value="${escapeAttr(genre.key)}"
+              ${selected.has(genre.key) ? "checked" : ""}>
+            <span>${escapeHTML(genre.title)}</span>
+          </label>
+        `).join("")}
+      </div>
+
+      <div class="venueGenresStatus"
+           aria-live="polite"></div>
+
+      <div class="venueGenresActions">
+
+        <button
+          type="button"
+          class="venueGenresCancelBtn">
+          Cancelar
+        </button>
+
+        <button
+          type="submit"
+          class="primaryMapActionBtn">
+          Guardar géneros
+        </button>
+
+      </div>
+
+    </form>
+  `;
+
+  document.body.appendChild(dialog);
+
+  const form = dialog.querySelector("form");
+  const cancelBtn = dialog.querySelector(
+    ".venueGenresCancelBtn"
+  );
+  const saveBtn = dialog.querySelector(
+    'button[type="submit"]'
+  );
+  const status = dialog.querySelector(
+    ".venueGenresStatus"
+  );
+
+  let saving = false;
+
+  cancelBtn.addEventListener("click", () => {
+    if (!saving) dialog.close();
+  });
+
+  dialog.addEventListener("cancel", (e) => {
+    if (saving) e.preventDefault();
+  });
+
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+  }, { once: true });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    if (saving) return;
+
+    if (!util.canManageUI()) {
+      status.textContent = "No tenés permisos.";
+      return;
+    }
+
+    const selectedGenres = [
+      ...form.querySelectorAll(
+        'input[name="venueGenre"]:checked'
+      )
+    ].map((input) => input.value);
+
+    saving = true;
+    saveBtn.disabled = true;
+    cancelBtn.disabled = true;
+    saveBtn.textContent = "Guardando...";
+    status.textContent = "";
+
+    try {
+      const result =
+        await App.venues.updateVenueRemote(
+          venueId,
+          { genres: selectedGenres }
+        );
+
+      if (!result?.ok) {
+        throw new Error("VENUE_GENRES_UPDATE_FAILED");
+      }
+
+    } catch (err) {
+      console.error(
+        "Error guardando géneros:", err
+      );
+
+      status.textContent =
+        "No se pudieron guardar los géneros.";
+
+      saving = false;
+      saveBtn.disabled = false;
+      cancelBtn.disabled = false;
+      saveBtn.textContent = "Guardar géneros";
+
+      return;
+    }
+
+    App.storage?.saveVenuesCache?.(
+      state.logic.venues || []
+    );
+
+    dialog.close();
+
+    renderVenueGuide();
+  });
+
+  dialog.showModal();
 }
 
 function bindVenueGuideUI() {
-  const root = document.getElementById("venuesGuide");
+  ["venuesGuide", "venuesGenreGuide"]
+    .forEach(bindVenueGuideRoot);
+}
+
+function bindVenueGuideRoot(rootId) {
+  const root = document.getElementById(rootId);
   if (!root || root.dataset.bound === "true") return;
   root.dataset.bound = "true";
 
   root.addEventListener("click", async (e) => {
+
+    const editGenresBtn = e.target.closest(
+  ".venuesGuideEditGenresBtn"
+);
+
+if (editGenresBtn) {
+  e.preventDefault();
+  e.stopPropagation();
+
+  const venueId = decodeURIComponent(
+    editGenresBtn.dataset.venueId || ""
+  );
+
+  if (!venueId) {
+    alert("No se pudo identificar el lugar.");
+    return;
+  }
+
+  openVenueGenresEditor(venueId);
+
+  return;
+}
         const addInstagramBtn = e.target.closest(".venuesGuideAddInstagramBtn");
 
     if (addInstagramBtn) {
